@@ -80,6 +80,8 @@ MKDIR "$(TargetDir)_Package\Bin\"
 COPY "$(TargetDir)*.dll" "$(TargetDir)_Package\Bin\"
 DEL "$(TargetDir)_Package\Bin\$(ProjectName).dll"
 
+ROBOCOPY "$(SolutionDir)packages\DartSass.Native.win-x64.1.108.2\runtimes\dart-sass.win-x64\src" "$(TargetDir)_Package\Bin\DartSass" /E
+
 DEL "$(TargetDir)$(SolutionName).zip"
 
 "$(SolutionDir)packages\7-Zip.CommandLine.9.20.0\tools\7za.exe" a "$(TargetDir)$(SolutionName).zip" "$(TargetDir)_Package\*"
