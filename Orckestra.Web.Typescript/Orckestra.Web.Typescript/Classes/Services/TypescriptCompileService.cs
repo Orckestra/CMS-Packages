@@ -22,6 +22,7 @@ namespace Orckestra.Web.Typescript.Classes.Services
         private int _compilerTimeOutSeconds;
         private string _absolutePathConfigFile;
         private string _absolutePathDestFile;
+        private string _absolutePathEntryFile;
         private string _absolutePathOutDir;
         private string _absolutePathRootDir;
         private bool _allowOverwrite;
@@ -38,6 +39,7 @@ namespace Orckestra.Web.Typescript.Classes.Services
             int compilerTimeOutSeconds,
             string pathConfigFile,
             string pathBundleFile,
+            string pathEntryFile,
             bool allowOverwrite,
             bool useMinification,
             string minifiedName)
@@ -86,7 +88,16 @@ namespace Orckestra.Web.Typescript.Classes.Services
                 return false;
             }
 
-            if (!ReadCompilerOptions(warnMessage))
+            if (!string.IsNullOrEmpty(pathEntryFile))
+            {
+                _absolutePathEntryFile = HostingEnvironment.MapPath(pathEntryFile);
+                if (!File.Exists(_absolutePathEntryFile))
+                {
+                    RegisterException($"{warnMessage} Entry file \"{_absolutePathEntryFile}\" does not exist.", typeof(FileNotFoundException));
+                    return false;
+                }
+            }
+            else if (!ReadCompilerOptions(warnMessage))
             {
                 return false;
             }
@@ -260,7 +271,10 @@ namespace Orckestra.Web.Typescript.Classes.Services
                 }
                 return false;
             }
-            if (!CreateBundle(compilerPath, warnMessage))
+            bool bundled = _absolutePathEntryFile is null
+                ? CreateBundle(compilerPath, warnMessage)
+                : RunEsbuild(warnMessage);
+            if (!bundled)
             {
                 return false;
             }
@@ -340,6 +354,45 @@ namespace Orckestra.Web.Typescript.Classes.Services
                 RegisterException(ex);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Bundles the entry file and its imports into the bundle file with esbuild, as one IIFE script.
+        /// </summary>
+        private bool RunEsbuild(string warnMessage)
+        {
+            string esbuildPath = Path.Combine(_baseDirPath, "Bin", "Esbuild", "esbuild.exe");
+            if (!File.Exists(esbuildPath))
+            {
+                RegisterException($"{warnMessage} Cannot find the esbuild executable on the path \"{esbuildPath}\".",
+                    typeof(FileNotFoundException));
+                return false;
+            }
+
+            using (Process process = Process.Start(new ProcessStartInfo()
+            {
+                FileName = esbuildPath,
+                Arguments = $"\"{_absolutePathEntryFile}\" --bundle --format=iife --target=es2021 --log-level=error --outfile=\"{_absolutePathDestFile}\"",
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                WorkingDirectory = _baseDirPath,
+                CreateNoWindow = true
+            }))
+            {
+                string errors = process.StandardError.ReadToEnd();
+                if (!process.WaitForExit(_compilerTimeOutSeconds * 1000))
+                {
+                    process.Kill();
+                    RegisterException($"{warnMessage} esbuild timeout expired. Entry file: \"{_absolutePathEntryFile}\".", typeof(TimeoutException));
+                    return false;
+                }
+                if (process.ExitCode != 0)
+                {
+                    RegisterException($"{warnMessage} esbuild ended with code {process.ExitCode}. {errors}", typeof(Exception));
+                    return false;
+                }
+            }
+            return true;
         }
 
         private IEnumerable<string> ListSourceFiles(string compilerPath)

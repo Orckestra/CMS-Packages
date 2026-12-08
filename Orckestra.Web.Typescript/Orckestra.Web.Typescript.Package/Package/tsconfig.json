@@ -2,11 +2,14 @@
   "compilerOptions": {
     "target": "ES2021",
     "strict": false,
-    "rootDir": "./UI.Package",
-    "outDir": "./UI.Package/.temp",
-    "removeComments": true
+    "noEmit": true,
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "verbatimModuleSyntax": true,
+    "allowUmdGlobalAccess": true
   },
   "include": [
-    "./UI.Package/Typescript/**/*.ts"
+    "./UI.Package/Typescript/**/*.ts",
+    "./UI.Package/Typings/**/*.d.ts"
   ]
 }

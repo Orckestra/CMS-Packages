@@ -1,0 +1,8 @@
+{
+  "name": "orckestra-web-typescript",
+  "private": true,
+  "description": "Provides the native esbuild executable that the package installs in Bin/Esbuild.",
+  "devDependencies": {
+    "@esbuild/win32-x64": "0.28.2"
+  }
+}

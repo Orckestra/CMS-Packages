@@ -139,6 +139,7 @@
 
 copy "$(TargetPath)" "$(SolutionDir)$(SolutionName).Package\Package\Bin\"
 ROBOCOPY "$(SolutionDir)\packages\Microsoft.TypeScript.MSBuild.7.0.1\tools\runtimes\win32-x64" "$(SolutionDir)$(SolutionName).Package\Package\Bin\TypescriptCompiler" /MIR
+ROBOCOPY "$(SolutionDir)\node_modules\@esbuild\win32-x64" "$(SolutionDir)$(SolutionName).Package\Package\Bin\Esbuild" esbuild.exe
 
 ) ^&amp; IF %25ERRORLEVEL%25 LEQ 1 exit 0</PostBuildEvent>
   </PropertyGroup>

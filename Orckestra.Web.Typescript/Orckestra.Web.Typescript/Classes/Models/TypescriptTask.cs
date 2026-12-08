@@ -22,6 +22,9 @@ namespace Orckestra.Web.Typescript.Classes.Models
         [XmlElement("pathBundleFile")]
         public string PathBundleFile { get; set; }
 
+        [XmlElement("pathEntryFile")]
+        public string PathEntryFile { get; set; }
+
         [XmlElement("compilerTimeOutSeconds")]
         public int CompilerTimeOutSeconds { get; set; }
 
