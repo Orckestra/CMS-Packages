@@ -62,8 +62,6 @@ namespace Orckestra.Web.Typescript
                     baseDirPath,
                     el.CompilerTimeOutSeconds,
                     el.PathTypescriptConfigFile,
-                    el.PathBundleFile,
-                    el.PathEntryFile,
                     el.AllowOverwrite,
                     el.UseMinification,
                     el.MinifiedFileName);

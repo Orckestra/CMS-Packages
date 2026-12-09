@@ -1,15 +1,11 @@
 {
   "compilerOptions": {
-    "target": "ES2021",
-    "strict": false,
-    "noEmit": true,
-    "module": "preserve",
-    "moduleResolution": "bundler",
-    "verbatimModuleSyntax": true,
-    "allowUmdGlobalAccess": true
+    "target": "ES5",
+    "outFile": "./UI.Package/JavaScript/orckestra.composer.js",
+    "sourceMap": true,
+    "removeComments": true
   },
   "include": [
-    "./UI.Package/Typescript/**/*.ts",
-    "./UI.Package/Typings/**/*.d.ts"
+    "./UI.Package/Typescript/**/*.ts"
   ]
 }

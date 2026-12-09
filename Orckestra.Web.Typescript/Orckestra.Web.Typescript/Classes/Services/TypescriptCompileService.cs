@@ -1,5 +1,4 @@
-﻿using Newtonsoft.Json.Linq;
-using NUglify;
+﻿using NUglify;
 using NUglify.JavaScript;
 using Orckestra.Web.Typescript.Interfaces;
 using System;
@@ -22,9 +21,7 @@ namespace Orckestra.Web.Typescript.Classes.Services
         private int _compilerTimeOutSeconds;
         private string _absolutePathConfigFile;
         private string _absolutePathDestFile;
-        private string _absolutePathEntryFile;
-        private string _absolutePathOutDir;
-        private string _absolutePathRootDir;
+        private string _pathOutFile;
         private bool _allowOverwrite;
         private bool _useMinification;
         private string _minifiedName;
@@ -38,8 +35,6 @@ namespace Orckestra.Web.Typescript.Classes.Services
             string baseDirPath,
             int compilerTimeOutSeconds,
             string pathConfigFile,
-            string pathBundleFile,
-            string pathEntryFile,
             bool allowOverwrite,
             bool useMinification,
             string minifiedName)
@@ -88,31 +83,28 @@ namespace Orckestra.Web.Typescript.Classes.Services
                 return false;
             }
 
-            if (!string.IsNullOrEmpty(pathEntryFile))
+            try
             {
-                _absolutePathEntryFile = HostingEnvironment.MapPath(pathEntryFile);
-                if (!File.Exists(_absolutePathEntryFile))
+                dynamic tsconfigObj = Newtonsoft.Json.JsonConvert
+                    .DeserializeAnonymousType<dynamic>(File.ReadAllText(_absolutePathConfigFile), null);
+                _pathOutFile = tsconfigObj?.compilerOptions?.outFile;
+                if (string.IsNullOrEmpty(_pathOutFile))
                 {
-                    RegisterException($"{warnMessage} Entry file \"{_absolutePathEntryFile}\" does not exist.", typeof(FileNotFoundException));
-                    return false;
+                    throw new ArgumentNullException($"No \"outFile\" parameter value in \"tsconfig.json\". Check and set this value.");
                 }
             }
-            else if (!ReadCompilerOptions(warnMessage))
+            catch (Exception ex)
             {
+                RegisterException(ex);
                 return false;
             }
+            string configDirectoryName = Path.GetDirectoryName(_absolutePathConfigFile);
+            _absolutePathDestFile = Path.Combine(configDirectoryName, _pathOutFile);
 
-            if (string.IsNullOrEmpty(pathBundleFile))
-            {
-                RegisterException($"{warnMessage} Parameter \"{nameof(pathBundleFile)}\" is null or empty.", typeof(ArgumentNullException));
-                return false;
-            }
-
-            _absolutePathDestFile = HostingEnvironment.MapPath(pathBundleFile);
             if (string.IsNullOrEmpty(_absolutePathDestFile))
             {
-                RegisterException($"{warnMessage} Cannot get absolute path of the bundle file for the path \"{pathBundleFile}\".",
-                    typeof(ArgumentNullException));
+                RegisterException($"{warnMessage} Cannot resolve absolute path of output javascript from the parts \"{configDirectoryName}\" " +
+                    $"and \"{_pathOutFile}\".", typeof(ArgumentNullException));
                 return false;
             }
 
@@ -182,7 +174,7 @@ namespace Orckestra.Web.Typescript.Classes.Services
                 tscProcess = Process.Start(new ProcessStartInfo()
                 {
                     FileName = compilerPath,
-                    Arguments = $"--project \"{_absolutePathConfigFile}\"",
+                    Arguments = $"--project {_absolutePathConfigFile}",
                     RedirectStandardError = true,
                     RedirectStandardOutput = true,
                     UseShellExecute = false,
@@ -271,13 +263,6 @@ namespace Orckestra.Web.Typescript.Classes.Services
                 }
                 return false;
             }
-            bool bundled = _absolutePathEntryFile is null
-                ? CreateBundle(compilerPath, warnMessage)
-                : RunEsbuild(warnMessage);
-            if (!bundled)
-            {
-                return false;
-            }
             //kept minifying feature, but also BundlingAndMinification package could be used
             if (_useMinification)
             {
@@ -302,115 +287,6 @@ namespace Orckestra.Web.Typescript.Classes.Services
                 }
             }
             return true;
-        }
-
-        /// <summary>
-        /// Reads "outDir" and "rootDir" from the tsconfig file. Both are needed to locate the compiled file of a source file.
-        /// </summary>
-        private bool ReadCompilerOptions(string warnMessage)
-        {
-            try
-            {
-                JObject options = (JObject)JObject.Parse(File.ReadAllText(_absolutePathConfigFile))["compilerOptions"];
-                string outDir = (string)options?["outDir"];
-                string rootDir = (string)options?["rootDir"];
-                if (string.IsNullOrEmpty(outDir) || string.IsNullOrEmpty(rootDir))
-                {
-                    RegisterException($"{warnMessage} \"outDir\" and \"rootDir\" must be set in \"{_absolutePathConfigFile}\".",
-                        typeof(ArgumentNullException));
-                    return false;
-                }
-                string configDirectory = Path.GetDirectoryName(_absolutePathConfigFile);
-                _absolutePathOutDir = Path.GetFullPath(Path.Combine(configDirectory, outDir));
-                _absolutePathRootDir = Path.GetFullPath(Path.Combine(configDirectory, rootDir));
-                return true;
-            }
-            catch (Exception ex)
-            {
-                RegisterException(ex);
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Concatenates the compiled scripts into the bundle file, in the order the compiler loads the sources.
-        /// That order keeps base classes ahead of derived classes.
-        /// </summary>
-        private bool CreateBundle(string compilerPath, string warnMessage)
-        {
-            try
-            {
-                Uri rootUri = new Uri(_absolutePathRootDir.TrimEnd('\\') + "\\");
-                IEnumerable<string> scripts = ListSourceFiles(compilerPath)
-                    .Where(f => f.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) && !f.EndsWith(".d.ts", StringComparison.OrdinalIgnoreCase))
-                    .Select(f => Uri.UnescapeDataString(rootUri.MakeRelativeUri(new Uri(f)).ToString()).Replace('/', '\\'))
-                    .Select(f => Path.Combine(_absolutePathOutDir, Path.ChangeExtension(f, ".js")))
-                    .Select(File.ReadAllText);
-                File.WriteAllText(_absolutePathDestFile, string.Join("\n", scripts));
-                return true;
-            }
-            catch (Exception ex)
-            {
-                RegisterException(ex);
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Bundles the entry file and its imports into the bundle file with esbuild, as one IIFE script.
-        /// </summary>
-        private bool RunEsbuild(string warnMessage)
-        {
-            string esbuildPath = Path.Combine(_baseDirPath, "Bin", "Esbuild", "esbuild.exe");
-            if (!File.Exists(esbuildPath))
-            {
-                RegisterException($"{warnMessage} Cannot find the esbuild executable on the path \"{esbuildPath}\".",
-                    typeof(FileNotFoundException));
-                return false;
-            }
-
-            using (Process process = Process.Start(new ProcessStartInfo()
-            {
-                FileName = esbuildPath,
-                Arguments = $"\"{_absolutePathEntryFile}\" --bundle --format=iife --target=es2021 --log-level=error --outfile=\"{_absolutePathDestFile}\"",
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                WorkingDirectory = _baseDirPath,
-                CreateNoWindow = true
-            }))
-            {
-                string errors = process.StandardError.ReadToEnd();
-                if (!process.WaitForExit(_compilerTimeOutSeconds * 1000))
-                {
-                    process.Kill();
-                    RegisterException($"{warnMessage} esbuild timeout expired. Entry file: \"{_absolutePathEntryFile}\".", typeof(TimeoutException));
-                    return false;
-                }
-                if (process.ExitCode != 0)
-                {
-                    RegisterException($"{warnMessage} esbuild ended with code {process.ExitCode}. {errors}", typeof(Exception));
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        private IEnumerable<string> ListSourceFiles(string compilerPath)
-        {
-            using (Process process = Process.Start(new ProcessStartInfo()
-            {
-                FileName = compilerPath,
-                Arguments = $"--project \"{_absolutePathConfigFile}\" --listFilesOnly",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                WorkingDirectory = _baseDirPath,
-                CreateNoWindow = true
-            }))
-            {
-                string output = process.StandardOutput.ReadToEnd();
-                process.WaitForExit(_compilerTimeOutSeconds * 1000);
-                return output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            }
         }
 
         public void SetSourceLast()

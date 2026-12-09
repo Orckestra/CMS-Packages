@@ -1,0 +1,31 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 16
+VisualStudioVersion = 16.0.29613.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orckestra.Web.TypescriptESM", "Orckestra.Web.TypescriptESM\Orckestra.Web.TypescriptESM.csproj", "{11625149-6F0E-4AD1-94BE-249D093289E4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orckestra.Web.TypescriptESM.Package", "Orckestra.Web.TypescriptESM.Package\Orckestra.Web.TypescriptESM.Package.csproj", "{46E56AED-87B7-4959-9503-04CC67C501ED}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{11625149-6F0E-4AD1-94BE-249D093289E4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{11625149-6F0E-4AD1-94BE-249D093289E4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{11625149-6F0E-4AD1-94BE-249D093289E4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{11625149-6F0E-4AD1-94BE-249D093289E4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{46E56AED-87B7-4959-9503-04CC67C501ED}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{46E56AED-87B7-4959-9503-04CC67C501ED}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{46E56AED-87B7-4959-9503-04CC67C501ED}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{46E56AED-87B7-4959-9503-04CC67C501ED}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {97777A20-1308-4C19-80B3-F6D25580B49B}
+	EndGlobalSection
+EndGlobal

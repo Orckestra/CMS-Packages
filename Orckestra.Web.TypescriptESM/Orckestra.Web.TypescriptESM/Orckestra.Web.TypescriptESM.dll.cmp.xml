@@ -1,0 +1,35 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<!-- To affect any changes in this configuration, restart the web app. -->
+<settings 
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+  xsi:schemaLocation="localhost Orckestra.Web.TypescriptESM.dll.cmp.xsd">
+  <typescriptTasks>
+    <typescriptTask>
+      <!-- Timeout in seconds to wait for a compilation result. Cannot be empty, zero or negative. -->
+      <compilerTimeOutSeconds>15</compilerTimeOutSeconds>
+      <!-- Custom name of a task, to be used for logs -->
+      <taskName>default task</taskName>
+      <!-- To overwrite files if they exist-->
+      <allowOverwrite>true</allowOverwrite>
+      <!-- Paths where typescripts located, to monitor for changes-->
+      <pathsToWatchForChanges>
+        <pathToWatchForChanges>~/UI.Package/Typescript</pathToWatchForChanges>
+      </pathsToWatchForChanges>
+      <!-- A mask for extensions to be watched for changes. If you need multiple,  use | : *.ts|*.js.-->
+      <fileMask>*.ts</fileMask>
+      <!-- A path to the "tsconfig.json" file, which includes all typescript compilation options.
+      More information here: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html -->
+      <pathTypescriptConfigFile>~/tsconfig.json</pathTypescriptConfigFile>
+      <!-- A path of the single javascript file to produce. -->
+      <pathBundleFile>~/UI.Package/JavaScript/orckestra.composer.js</pathBundleFile>
+      <!-- Optional. The entry file of ES module typescripts. When set, the compiler only type-checks (the tsconfig.json should set "noEmit"),
+      then esbuild bundles this file and its imports into pathBundleFile.
+      When not set, the compiled files of "outDir" are concatenated into pathBundleFile, for namespace typescripts. -->
+      <pathEntryFile>~/UI.Package/Typescript/App.ts</pathEntryFile>
+      <!-- To turn on or to turn off the minification of a compiled file. The minified file is written next to the bundle file (pathBundleFile). -->
+      <useMinification>true</useMinification>
+      <!-- A filename of minified javascript-->
+      <minifiedFileName>orckestra.composer.min.js</minifiedFileName>
+    </typescriptTask>
+  </typescriptTasks>
+</settings>
