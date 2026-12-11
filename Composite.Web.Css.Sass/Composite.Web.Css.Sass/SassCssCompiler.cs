@@ -1,9 +1,7 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
 using System.Web;
-using Composite.Core.IO;
-using LibSass.Compiler;
-using LibSass.Compiler.Options;
 using Orckestra.Web.Css.CompileFoundation;
 
 namespace Orckestra.Web.Css.Sass
@@ -34,30 +32,42 @@ namespace Orckestra.Web.Css.Sass
 
         public static void CompileCss(string sassFilePath, string cssFilePath, DateTime? folderLastUpdatedUtc = null)
         {
-            var sassCompiler = new SassCompiler(new SassOptions
-            {
-                InputPath = sassFilePath,
-                OutputStyle = SassOutputStyle.Compact,
-                IncludeSourceComments = false,
-                IncludeSourceMapContents = true
-            });
-
-
-            var result = sassCompiler.Compile();
-
-
-            if (result.ErrorStatus != 0)
-            {
-                throw new CssCompileException("Compiling sass caused a scripting host error. " +
-                    string.Format("Error status: {0}. File: {1}. Line: {2}. Column: {3}. Message: {4}", result.ErrorStatus, result.ErrorFile, result.ErrorLine, result.ErrorColumn, result.ErrorMessage));
-            }
             lock(_lockerCompilation)
             {
-                C1File.WriteAllText(cssFilePath, result.Output);
+                RunDartSass(sassFilePath, cssFilePath);
 
                 if (folderLastUpdatedUtc.HasValue)
                 {
                     File.SetLastWriteTimeUtc(cssFilePath, folderLastUpdatedUtc.Value);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Compiles a Sass file into a compressed CSS file with the Dart Sass runtime deployed in ~/Bin/DartSass.
+        /// </summary>
+        private static void RunDartSass(string sassFilePath, string cssFilePath)
+        {
+            var dartSassDirectory = Path.Combine(HttpRuntime.BinDirectory, "DartSass");
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = Path.Combine(dartSassDirectory, "dart.exe"),
+                Arguments = $"\"{Path.Combine(dartSassDirectory, "sass.snapshot")}\" --style=compressed --no-source-map " +
+                            $"--no-unicode --no-color --silence-deprecation=import \"{sassFilePath}\" \"{cssFilePath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true
+            };
+
+            using (var process = Process.Start(startInfo))
+            {
+                string errors = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+
+                if (process.ExitCode != 0)
+                {
+                    throw new CssCompileException($"Compiling sass failed. Exit code: {process.ExitCode}. {errors}");
                 }
             }
         }
