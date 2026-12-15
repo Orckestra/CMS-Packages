@@ -102,6 +102,7 @@ namespace Orckestra.Web.Css.Sass
                             }
 
                             // Showing a friendly error message for logged in users
+                            context.Response.ContentType = "text/css";
                             context.Response.Write(string.Format(@"
 /* 
 CSS COMPILE ERROR:
@@ -191,7 +192,7 @@ body:before {{
 
         private string EncodeCssContent(string text)
         {
-            return text.Replace("'", "\"").Replace(@"\", @"\\").Replace("\n", @"\A ");
+            return text.Replace("'", "\"").Replace(@"\", @"\\").Replace("\n", @"\A ").Replace("\r", "");
         }
 
         private string EncodeCssComment(string text)

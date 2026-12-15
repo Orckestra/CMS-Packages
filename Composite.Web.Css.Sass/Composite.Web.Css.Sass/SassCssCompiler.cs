@@ -69,7 +69,7 @@ namespace Orckestra.Web.Css.Sass
             {
                 FileName = Path.Combine(dartSassDirectory, "dart.exe"),
                 Arguments = $"\"{Path.Combine(dartSassDirectory, "sass.snapshot")}\" --style=compressed --no-source-map --no-error-css " +
-                            $"--no-unicode --no-color --silence-deprecation=import \"{sassFilePath}\" \"{outputFilePath}\"",
+                            $"--no-unicode --no-color --quiet \"{sassFilePath}\" \"{outputFilePath}\"",
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardError = true
