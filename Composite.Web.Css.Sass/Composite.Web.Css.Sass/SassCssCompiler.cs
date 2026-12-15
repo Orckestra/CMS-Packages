@@ -11,6 +11,8 @@ namespace Orckestra.Web.Css.Sass
     {
         private static object _lockerCompilation = new object();
         private const string  FileExtention = ".scss";
+        private const int CompilationTimeoutMs = 30000;
+
         public bool SupportsExtension(string extension)
         {
             return string.Compare(extension, FileExtention, StringComparison.InvariantCultureIgnoreCase) == 0;
@@ -77,12 +79,17 @@ namespace Orckestra.Web.Css.Sass
 
             using (var process = Process.Start(startInfo))
             {
-                string errors = process.StandardError.ReadToEnd();
-                process.WaitForExit();
+                var errors = process.StandardError.ReadToEndAsync();
+
+                if (!process.WaitForExit(CompilationTimeoutMs))
+                {
+                    process.Kill();
+                    throw new CssCompileException($"Compiling sass timed out after {CompilationTimeoutMs / 1000} seconds. File: {sassFilePath}");
+                }
 
                 if (process.ExitCode != 0)
                 {
-                    throw new CssCompileException($"Compiling sass failed. Exit code: {process.ExitCode}. {errors}");
+                    throw new CssCompileException($"Compiling sass failed. Exit code: {process.ExitCode}. {errors.Result}");
                 }
             }
         }
