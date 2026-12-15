@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Web;
+using Composite.Core;
 using Orckestra.Web.Css.CompileFoundation;
 
 namespace Orckestra.Web.Css.Sass
@@ -16,7 +17,7 @@ namespace Orckestra.Web.Css.Sass
         }
 
         /// <summary>
-        ///
+        /// Compiles a Sass file. If the compilation fails, the CSS file of the last successful compilation is used when there is one.
         /// </summary>
         /// <param name="sourceFilePath">virtual path to the Sass file</param>
         /// <returns>virtual path to the Css file</returns>
@@ -25,16 +26,30 @@ namespace Orckestra.Web.Css.Sass
             var absoluteSassFilePath = HttpContext.Current.Server.MapPath(sourceFilePath);
             var filePathCss = absoluteSassFilePath.Substring(0, absoluteSassFilePath.Length - FileExtention.Length) + ".min.css";
 
-            CompileCss(absoluteSassFilePath, filePathCss);
+            try
+            {
+                CompileCss(absoluteSassFilePath, filePathCss);
+            }
+            catch (CssCompileException ex) when (File.Exists(filePathCss))
+            {
+                Log.LogError(nameof(SassCssCompiler), ex);
+            }
 
             return sourceFilePath.Substring(0, sourceFilePath.Length - FileExtention.Length) + ".min.css";
         }
 
+        /// <summary>
+        /// Compiles a Sass file to a temporary file, then copies it over the CSS file.
+        /// A failed compilation leaves the existing CSS file untouched.
+        /// </summary>
         public static void CompileCss(string sassFilePath, string cssFilePath, DateTime? folderLastUpdatedUtc = null)
         {
             lock(_lockerCompilation)
             {
-                RunDartSass(sassFilePath, cssFilePath);
+                var tempFilePath = cssFilePath + ".tmp";
+                RunDartSass(sassFilePath, tempFilePath);
+                File.Copy(tempFilePath, cssFilePath, overwrite: true);
+                File.Delete(tempFilePath);
 
                 if (folderLastUpdatedUtc.HasValue)
                 {
@@ -46,15 +61,15 @@ namespace Orckestra.Web.Css.Sass
         /// <summary>
         /// Compiles a Sass file into a compressed CSS file with the Dart Sass runtime deployed in ~/Bin/DartSass.
         /// </summary>
-        private static void RunDartSass(string sassFilePath, string cssFilePath)
+        private static void RunDartSass(string sassFilePath, string outputFilePath)
         {
             var dartSassDirectory = Path.Combine(HttpRuntime.BinDirectory, "DartSass");
 
             var startInfo = new ProcessStartInfo
             {
                 FileName = Path.Combine(dartSassDirectory, "dart.exe"),
-                Arguments = $"\"{Path.Combine(dartSassDirectory, "sass.snapshot")}\" --style=compressed --no-source-map " +
-                            $"--no-unicode --no-color --silence-deprecation=import \"{sassFilePath}\" \"{cssFilePath}\"",
+                Arguments = $"\"{Path.Combine(dartSassDirectory, "sass.snapshot")}\" --style=compressed --no-source-map --no-error-css " +
+                            $"--no-unicode --no-color --silence-deprecation=import \"{sassFilePath}\" \"{outputFilePath}\"",
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardError = true
