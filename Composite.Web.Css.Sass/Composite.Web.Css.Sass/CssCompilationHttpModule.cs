@@ -14,14 +14,15 @@ namespace Orckestra.Web.Css.Sass
     public class CssCompilationHttpModule : IHttpModule
     {
         private const int MaxRetryAttempts = 5;
+        private static readonly TimeSpan FailedCompilationRetryDelay = TimeSpan.FromMinutes(1);
         private static readonly ReaderWriterLockSlim _compilationLock = new ReaderWriterLockSlim();
         private static readonly Hashtable<string, CachedDirectoryInfo> _directoryInfo = new Hashtable<string, CachedDirectoryInfo>();
 
         /// <summary>
-        /// Maps a CSS file path to the source update time of its last failed compilation.
+        /// Maps a CSS file path to its last failed compilation.
         /// </summary>
-        private static readonly ConcurrentDictionary<string, DateTime> _failedCompilations =
-            new ConcurrentDictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        private static readonly ConcurrentDictionary<string, FailedCompilation> _failedCompilations =
+            new ConcurrentDictionary<string, FailedCompilation>(StringComparer.OrdinalIgnoreCase);
 
         private readonly string _extension;
         private readonly string _fileWatcherMask;
@@ -95,7 +96,11 @@ namespace Orckestra.Web.Css.Sass
                                     throw;
                                 }
 
-                                _failedCompilations[filePathCss] = folderLastUpdatedUtc;
+                                _failedCompilations[filePathCss] = new FailedCompilation
+                                {
+                                    SourceUpdatedUtc = folderLastUpdatedUtc,
+                                    FailedUtc = DateTime.UtcNow
+                                };
                                 Log.LogError(GetType().FullName, ex);
                                 ServeLastGoodCss(context, filePathCss);
                                 return;
@@ -171,12 +176,14 @@ body:before {{
         }
 
         /// <summary>
-        /// Returns true if the current sources already failed to compile and a previous CSS file can be served.
+        /// Returns true if the current sources recently failed to compile and a previous CSS file can be served.
+        /// A failure expires after a delay, as it may be temporary: a timeout or a locked file.
         /// </summary>
         private static bool IsKnownFailure(string cssFilePath, DateTime sourceUpdatedUtc)
         {
-            return _failedCompilations.TryGetValue(cssFilePath, out DateTime failedUtc)
-                && failedUtc == sourceUpdatedUtc
+            return _failedCompilations.TryGetValue(cssFilePath, out FailedCompilation failure)
+                && failure.SourceUpdatedUtc == sourceUpdatedUtc
+                && DateTime.UtcNow - failure.FailedUtc < FailedCompilationRetryDelay
                 && File.Exists(cssFilePath);
         }
 
@@ -258,6 +265,12 @@ body:before {{
         {
             public FileSystemWatcher FileSystemWatcher { get; set; }
             public DateTime? LastTimeUpdatedUtc { get; set; }
+        }
+
+        private class FailedCompilation
+        {
+            public DateTime SourceUpdatedUtc { get; set; }
+            public DateTime FailedUtc { get; set; }
         }
     }
 
