@@ -74,13 +74,16 @@
 </PreBuildEvent>
   </PropertyGroup>
   <PropertyGroup>
+    <DartSassDir>$(SolutionDir)packages\DartSass.Native.win-x64.1.108.2\runtimes\dart-sass.win-x64\src</DartSassDir>
+  </PropertyGroup>
+  <PropertyGroup>
     <PostBuildEvent>ROBOCOPY "$(ProjectDir)Package" "$(TargetDir)_Package"  /MIR
 
 MKDIR "$(TargetDir)_Package\Bin\"
 COPY "$(TargetDir)*.dll" "$(TargetDir)_Package\Bin\"
 DEL "$(TargetDir)_Package\Bin\$(ProjectName).dll"
 
-ROBOCOPY "$(SolutionDir)packages\DartSass.Native.win-x64.1.108.2\runtimes\dart-sass.win-x64\src" "$(TargetDir)_Package\Bin\DartSass" /E
+ROBOCOPY "$(DartSassDir)" "$(TargetDir)_Package\Bin\DartSass" /E
 
 DEL "$(TargetDir)$(SolutionName).zip"
 
@@ -89,6 +92,9 @@ MKDIR "$(ProjectDir)Release\
 COPY "$(TargetDir)$(SolutionName).zip" "$(ProjectDir)Release\$(SolutionName).zip"
 </PostBuildEvent>
   </PropertyGroup>
+  <Target Name="EnsureDartSassPackage" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(DartSassDir)\dart.exe')" Text="Dart Sass is missing. Restore the NuGet packages, and check that DartSassDir matches the version in packages.config. The missing file is $(DartSassDir)\dart.exe." />
+  </Target>
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
        Other similar extension points exist, see Microsoft.Common.targets.
   <Target Name="BeforeBuild">
