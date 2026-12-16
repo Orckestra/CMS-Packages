@@ -33,7 +33,7 @@ namespace Orckestra.Web.Css.Sass
             {
                 CompileCss(absoluteSassFilePath, filePathCss);
             }
-            catch (CssCompileException ex)
+            catch (Exception ex) when (ex is CssCompileException || ex is IOException)
             {
                 Log.LogError(nameof(SassCssCompiler), ex);
                 return null;
@@ -44,16 +44,23 @@ namespace Orckestra.Web.Css.Sass
 
         /// <summary>
         /// Compiles a Sass file to a temporary file, then copies it over the CSS file.
+        /// The temporary file name is unique, as several website instances may compile the same file at the same time.
         /// A failed compilation leaves the existing CSS file untouched.
         /// </summary>
         public static void CompileCss(string sassFilePath, string cssFilePath, DateTime? folderLastUpdatedUtc = null)
         {
             lock(_lockerCompilation)
             {
-                var tempFilePath = cssFilePath + ".tmp";
-                RunDartSass(sassFilePath, tempFilePath);
-                File.Copy(tempFilePath, cssFilePath, overwrite: true);
-                File.Delete(tempFilePath);
+                var tempFilePath = $"{cssFilePath}.{Guid.NewGuid():N}.tmp";
+                try
+                {
+                    RunDartSass(sassFilePath, tempFilePath);
+                    File.Copy(tempFilePath, cssFilePath, overwrite: true);
+                }
+                finally
+                {
+                    File.Delete(tempFilePath);
+                }
 
                 if (folderLastUpdatedUtc.HasValue)
                 {
@@ -86,6 +93,7 @@ namespace Orckestra.Web.Css.Sass
                 if (!process.WaitForExit(CompilationTimeoutMs))
                 {
                     process.Kill();
+                    process.WaitForExit();
                     throw new CssCompileException($"Compiling sass timed out after {CompilationTimeoutMs / 1000} seconds. File: {sassFilePath}");
                 }
 
