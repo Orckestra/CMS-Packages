@@ -74,7 +74,7 @@
 </PreBuildEvent>
   </PropertyGroup>
   <PropertyGroup>
-    <DartSassDir>$(SolutionDir)packages\DartSass.Native.win-x64.1.108.2\runtimes\dart-sass.win-x64\src</DartSassDir>
+    <DartSassDir>$(SolutionDir)packages\DartSass.Native.win-x64.1.109.0\runtimes\dart-sass.win-x64\src</DartSassDir>
   </PropertyGroup>
   <PropertyGroup>
     <PostBuildEvent>ROBOCOPY "$(ProjectDir)Package" "$(TargetDir)_Package"  /MIR
