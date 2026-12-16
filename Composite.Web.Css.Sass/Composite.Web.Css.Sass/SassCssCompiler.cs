@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Web;
@@ -12,6 +13,13 @@ namespace Orckestra.Web.Css.Sass
         private static object _lockerCompilation = new object();
         private const string  FileExtention = ".scss";
         private const int CompilationTimeoutMs = 30000;
+        private static readonly TimeSpan FailedCompilationRetryDelay = TimeSpan.FromMinutes(1);
+
+        /// <summary>
+        /// Maps a CSS file path to the time of its last failed compilation for the bundling package.
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, DateTime> _failedCompilationsUtc =
+            new ConcurrentDictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
         public bool SupportsExtension(string extension)
         {
@@ -20,7 +28,7 @@ namespace Orckestra.Web.Css.Sass
 
         /// <summary>
         /// Compiles a Sass file for the bundling package. A failed compilation returns null, so that the bundle is not registered
-        /// with outdated CSS: the page keeps its Sass link, and the compilation is tried again on a later request.
+        /// with outdated CSS: the page keeps its Sass link, and the compilation is tried again after one minute.
         /// </summary>
         /// <param name="sourceFilePath">virtual path to the Sass file</param>
         /// <returns>virtual path to the Css file, or null if the compilation failed</returns>
@@ -29,12 +37,19 @@ namespace Orckestra.Web.Css.Sass
             var absoluteSassFilePath = HttpContext.Current.Server.MapPath(sourceFilePath);
             var filePathCss = absoluteSassFilePath.Substring(0, absoluteSassFilePath.Length - FileExtention.Length) + ".min.css";
 
+            if (_failedCompilationsUtc.TryGetValue(filePathCss, out DateTime failedUtc)
+                && DateTime.UtcNow - failedUtc < FailedCompilationRetryDelay)
+            {
+                return null;
+            }
+
             try
             {
                 CompileCss(absoluteSassFilePath, filePathCss);
             }
             catch (Exception ex) when (ex is CssCompileException || ex is IOException)
             {
+                _failedCompilationsUtc[filePathCss] = DateTime.UtcNow;
                 Log.LogError(nameof(SassCssCompiler), ex);
                 return null;
             }
