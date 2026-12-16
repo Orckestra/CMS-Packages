@@ -19,10 +19,11 @@ namespace Orckestra.Web.Css.Sass
         }
 
         /// <summary>
-        /// Compiles a Sass file. If the compilation fails, the CSS file of the last successful compilation is used when there is one.
+        /// Compiles a Sass file for the bundling package. A failed compilation returns null, so that the bundle is not registered
+        /// with outdated CSS: the page keeps its Sass link, and the compilation is tried again on a later request.
         /// </summary>
         /// <param name="sourceFilePath">virtual path to the Sass file</param>
-        /// <returns>virtual path to the Css file</returns>
+        /// <returns>virtual path to the Css file, or null if the compilation failed</returns>
         public string CompileCss(string sourceFilePath)
         {
             var absoluteSassFilePath = HttpContext.Current.Server.MapPath(sourceFilePath);
@@ -32,9 +33,10 @@ namespace Orckestra.Web.Css.Sass
             {
                 CompileCss(absoluteSassFilePath, filePathCss);
             }
-            catch (CssCompileException ex) when (File.Exists(filePathCss))
+            catch (CssCompileException ex)
             {
                 Log.LogError(nameof(SassCssCompiler), ex);
+                return null;
             }
 
             return sourceFilePath.Substring(0, sourceFilePath.Length - FileExtention.Length) + ".min.css";
