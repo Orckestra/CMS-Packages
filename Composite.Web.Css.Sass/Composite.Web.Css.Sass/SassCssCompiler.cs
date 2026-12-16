@@ -2,6 +2,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using System.Web;
 using Composite.Core;
 using Orckestra.Web.Css.CompileFoundation;
@@ -98,7 +99,8 @@ namespace Orckestra.Web.Css.Sass
                             $"--no-unicode --no-color --quiet \"{sassFilePath}\" \"{outputFilePath}\"",
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                RedirectStandardError = true
+                RedirectStandardError = true,
+                StandardErrorEncoding = Encoding.UTF8
             };
 
             using (var process = Process.Start(startInfo))
