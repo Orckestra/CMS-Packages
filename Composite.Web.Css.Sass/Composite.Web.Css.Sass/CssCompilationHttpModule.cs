@@ -1,10 +1,12 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Configuration;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Web;
 using Composite.C1Console.Security;
+using Composite.Core;
 using Composite.Core.Collections.Generic;
 
 namespace Orckestra.Web.Css.Sass
@@ -12,8 +14,15 @@ namespace Orckestra.Web.Css.Sass
     public class CssCompilationHttpModule : IHttpModule
     {
         private const int MaxRetryAttempts = 5;
+        private static readonly TimeSpan FailedCompilationRetryDelay = TimeSpan.FromMinutes(1);
         private static readonly ReaderWriterLockSlim _compilationLock = new ReaderWriterLockSlim();
         private static readonly Hashtable<string, CachedDirectoryInfo> _directoryInfo = new Hashtable<string, CachedDirectoryInfo>();
+
+        /// <summary>
+        /// Maps a CSS file path to its last failed compilation.
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, FailedCompilation> _failedCompilations =
+            new ConcurrentDictionary<string, FailedCompilation>(StringComparer.OrdinalIgnoreCase);
 
         private readonly string _extension;
         private readonly string _fileWatcherMask;
@@ -68,6 +77,12 @@ namespace Orckestra.Web.Css.Sass
                         {
                             if (!File.Exists(filePathCss) || File.GetLastWriteTimeUtc(filePathCss) < folderLastUpdatedUtc)
                             {
+                                if (IsKnownFailure(filePathCss, folderLastUpdatedUtc) && !UserValidationFacade.IsLoggedIn())
+                                {
+                                    ServeLastGoodCss(context, filePathCss);
+                                    return;
+                                }
+
                                 _compileAction(filePath, filePathCss, folderLastUpdatedUtc);
                             }
                             break;
@@ -76,10 +91,23 @@ namespace Orckestra.Web.Css.Sass
                         {
                             if (!UserValidationFacade.IsLoggedIn())
                             {
-                                throw;
+                                if (!File.Exists(filePathCss))
+                                {
+                                    throw;
+                                }
+
+                                _failedCompilations[filePathCss] = new FailedCompilation
+                                {
+                                    SourceUpdatedUtc = folderLastUpdatedUtc,
+                                    FailedUtc = DateTime.UtcNow
+                                };
+                                Log.LogError(GetType().FullName, ex);
+                                ServeLastGoodCss(context, filePathCss);
+                                return;
                             }
 
                             // Showing a friendly error message for logged in users
+                            context.Response.ContentType = "text/css";
                             context.Response.Write(string.Format(@"
 /* 
 CSS COMPILE ERROR:
@@ -147,9 +175,31 @@ body:before {{
             context.ApplicationInstance.CompleteRequest();
         }
 
+        /// <summary>
+        /// Returns true if the current sources recently failed to compile and a previous CSS file can be served.
+        /// A failure expires after a delay, as it may be temporary: a timeout or a locked file.
+        /// </summary>
+        private static bool IsKnownFailure(string cssFilePath, DateTime sourceUpdatedUtc)
+        {
+            return _failedCompilations.TryGetValue(cssFilePath, out FailedCompilation failure)
+                && failure.SourceUpdatedUtc == sourceUpdatedUtc
+                && DateTime.UtcNow - failure.FailedUtc < FailedCompilationRetryDelay
+                && File.Exists(cssFilePath);
+        }
+
+        /// <summary>
+        /// Serves the CSS of the last successful compilation, without a long expiration so that a fix is picked up quickly.
+        /// </summary>
+        private static void ServeLastGoodCss(HttpContext context, string cssFilePath)
+        {
+            context.Response.ContentType = "text/css";
+            context.Response.WriteFile(cssFilePath);
+            context.ApplicationInstance.CompleteRequest();
+        }
+
         private string EncodeCssContent(string text)
         {
-            return text.Replace("'", "\"").Replace(@"\", @"\\").Replace("\n", @"\A ");
+            return text.Replace("'", "\"").Replace(@"\", @"\\").Replace("\n", @"\A ").Replace("\r", "");
         }
 
         private string EncodeCssComment(string text)
@@ -215,6 +265,12 @@ body:before {{
         {
             public FileSystemWatcher FileSystemWatcher { get; set; }
             public DateTime? LastTimeUpdatedUtc { get; set; }
+        }
+
+        private class FailedCompilation
+        {
+            public DateTime SourceUpdatedUtc { get; set; }
+            public DateTime FailedUtc { get; set; }
         }
     }
 
